@@ -5,6 +5,8 @@ Tests for agent memory tools, including UI feature access control.
 import pytest
 import uuid
 from vanna.tools.agent_memory import (
+    SaveQuestionToolArgsTool,
+    SaveQuestionToolArgsParams,
     SearchSavedCorrectToolUsesTool,
     SearchSavedCorrectToolUsesParams,
 )
@@ -293,3 +295,49 @@ class TestMemoryToolDetailedResults:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestSaveQuestionToolArgsOptionalArgs:
+    """Test that SaveQuestionToolArgsParams accepts missing args field (issue #1055)."""
+
+    def test_params_with_args_omitted(self):
+        """Args field should default to empty dict when not provided."""
+        params = SaveQuestionToolArgsParams(
+            question="What is total sales?",
+            tool_name="run_sql",
+        )
+        assert params.args == {}
+
+    def test_params_with_args_provided(self):
+        """Args field should retain its value when provided."""
+        params = SaveQuestionToolArgsParams(
+            question="What is total sales?",
+            tool_name="run_sql",
+            args={"query": "SELECT SUM(total) FROM invoices"},
+        )
+        assert params.args == {"query": "SELECT SUM(total) FROM invoices"}
+
+    def test_params_validation_from_dict_without_args(self):
+        """model_validate should succeed when args is absent from the input dict."""
+        data = {"question": "Show all users", "tool_name": "run_sql"}
+        params = SaveQuestionToolArgsParams.model_validate(data)
+        assert params.args == {}
+
+    @pytest.mark.asyncio
+    async def test_tool_execute_without_args(self, demo_agent_memory, regular_user):
+        """SaveQuestionToolArgsTool should succeed when args defaults to empty dict."""
+        context = ToolContext(
+            user=regular_user,
+            conversation_id=str(uuid.uuid4()),
+            request_id=str(uuid.uuid4()),
+            agent_memory=demo_agent_memory,
+            metadata={"ui_features_available": []},
+        )
+
+        tool = SaveQuestionToolArgsTool()
+        params = SaveQuestionToolArgsParams(
+            question="How many customers are there?",
+            tool_name="run_sql",
+        )
+        result = await tool.execute(context, params)
+        assert result.success is True
