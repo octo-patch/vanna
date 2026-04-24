@@ -82,8 +82,13 @@ class RunSqlTool(Tool[RunSqlToolArgs]):
                         "results": [],
                     }
                 else:
-                    # Convert DataFrame to records
-                    results_data = df.to_dict("records")
+                    # Convert DataFrame to records, converting numpy scalars to
+                    # native Python types to avoid PydanticSerializationError
+                    # when model_dump_json() encounters non-serializable types.
+                    results_data = [
+                        {k: v.item() if hasattr(v, "item") else v for k, v in row.items()}
+                        for row in df.to_dict("records")
+                    ]
                     columns = df.columns.tolist()
                     row_count = len(df)
 
