@@ -1039,6 +1039,21 @@ class Agent:
                         ),
                         simple_component=SimpleTextComponent(text=response.content),
                     )
+
+                # Log AI response audit event if enabled
+                if (
+                    self.audit_logger
+                    and self.config.audit_config.enabled
+                    and self.config.audit_config.log_ai_responses
+                ):
+                    await self.audit_logger.log_ai_response(
+                        user=user,
+                        conversation_id=conversation_id,
+                        request_id=request_id,
+                        response_text=response.content or "",
+                        tool_calls=response.tool_calls or [],
+                        include_full_text=self.config.audit_config.include_full_ai_responses,
+                    )
                 break
 
         # Check if we hit the tool iteration limit
